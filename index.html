@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>3 Escape Rooms (+ Räume 4 & 5) – Geburtstags Edition</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body{
+            font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+            background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);
+            color:#e2e8f0; min-height:100vh; overflow-x:hidden;
+        }
+        .container{ max-width:1200px; margin:0 auto; padding:20px; }
+
+        header{ text-align:center; padding:40px 0; }
+        h1{
+            font-size:2.5rem; font-weight:800;
+            background:linear-gradient(45deg,#fbbf24,#f59e0b);
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+            margin-bottom:10px;
+        }
+        .subtitle{ color:#94a3b8; font-size:1.1rem; }
+
+        .room-selector { display: flex; justify-content: center; gap: 12px; margin: 24px 0; flex-wrap: wrap; }
+        .room-btn { background: linear-gradient(45deg, #3b82f6, #1d4ed8); color: #fff; border: none; padding: 10px 18px; border-radius: 12px;
+            font-size: 1rem; font-weight: 700; cursor: pointer; transition: all .25s; box-shadow: 0 4px 15px rgba(59,130,246,.3); }
+        .room-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(59,130,246,.4); }
+        .room-btn.active { background: linear-gradient(45deg, #fbbf24, #f59e0b); box-shadow: 0 4px 15px rgba(251,191,36,.3); color: #1e293b; }
+
+        .game-container{
+            position:relative; width:100%; max-width:860px; height:620px; margin:0 auto;
+            background:#0f172a; border:2px solid #334155; border-radius:12px; overflow:hidden;
+        }
+        .game-canvas{ width:100%; height:100%; background:#0b2133; }
+
+        .hud{
+            position:absolute; top:20px; left:20px; z-index:10;
+            background:rgba(15,23,42,.9); padding:12px 16px; border-radius:8px; border:1px solid #334155;
+            font-size:14px; max-width:360px;
+        }
+        .inventory{
+            position:absolute; top:20px; right:20px; z-index:10;
+            background:rgba(15,23,42,.9); padding:10px; border-radius:10px; border:1px solid #334155;
+            width:64px; height:64px; display:flex; align-items:center; justify-content:center; font-size:26px;
+        }
+        .inv-slot{ width:40px; height:40px; border:1px dashed #475569; border-radius:8px; display:flex; align-items:center; justify-content:center; }
+        .inv-key{ font-size:24px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+
+        .controls{
+            position:absolute; bottom:20px; right:20px; z-index:10;
+            display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:120px;
+        }
+        .control-btn{
+            width:40px; height:40px; background:rgba(15,23,42,.9); border:1px solid #334155; border-radius:8px;
+            color:#e2e8f0; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; user-select:none;
+        }
+        .control-btn:hover{ background:rgba(30,41,59,.9); }
+        .control-btn:active{ background:rgba(51,65,85,.9); }
+
+        .progress-bar{
+            position:absolute; top:20px; left:50%; transform:translateX(-50%); z-index:10;
+            background:rgba(15,23,42,.9); padding:8px 16px; border-radius:20px; border:1px solid #334155;
+            font-size:14px; color:#fbbf24;
+        }
+
+        /* Overlay (grauer Hintergrund für Popups) */
+        .overlay{
+            position: fixed; inset: 0; width: 100vw; height: 100vh;
+            background: rgba(15,23,42,.92);
+            display: none; align-items: center; justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(2px);
+        }
+        /* Tipp-Zeile im Popup (mehr Abstand zum Button) */
+        .enter-hint{
+            margin-top: 18px;          /* Abstand zum Button */
+            font-size: .95rem;
+            color: #cbd5e1;
+            opacity: .9;
+        }
+
+        /* etwas Abstand oberhalb des Buttons, damit er nicht am Text klebt */
+        .overlay-content .btn{
+            margin-top: 8px;
+        }
+        .overlay-content{
+            background:rgba(0,0,0,.9); padding:28px; border-radius:16px; text-align:center; max-width:420px; width:90%;
+            border:1px solid #334155;
+        }
+        .overlay h2{ font-size:1.5rem; margin-bottom:12px; color:#fbbf24; }
+        .overlay p{ margin-bottom:20px; color:#cbd5e1; line-height:1.5; }
+        .btn{
+            background:linear-gradient(45deg,#fbbf24,#f59e0b); color:#1e293b; border:none; padding:12px 24px;
+            border-radius:10px; font-size:1rem; font-weight:700; cursor:pointer; transition:transform .1s;
+        }
+        .btn:hover{ transform:translateY(-2px); }
+
+        /* Erfolgsbildschirm (grauer Hintergrund + Popup-Box vorne) */
+        .flower-screen{
+            position: fixed; inset: 0; width: 100vw; height: 100vh;
+            background: rgba(15,23,42,.95);
+            display: none; align-items: center; justify-content: center;
+            z-index: 1100; padding: 24px;
+        }
+        .flower-popup {
+            background: rgba(0,0,0,0.88);
+            border: 2px solid #fbbf24;
+            border-radius: 20px;
+            padding: 28px 24px;
+            box-shadow: 0 0 40px rgba(251,191,36,0.4);
+            max-width: 560px; width: 92%;
+            text-align: center;
+        }
+
+        /* Goldene, große Headline + goldene Subline */
+        .message{
+            font-size:2.8rem;
+            font-weight:900;
+            color: gold;
+            text-shadow: 0 0 15px rgba(255,215,0,0.7), 0 0 30px rgba(255,215,0,0.4);
+            margin-bottom: 14px;
+            line-height: 1.15;
+        }
+        .subline-gold{
+            color: gold;
+            font-size: 1.6rem;
+            font-weight: 700;
+            text-shadow: 0 0 10px rgba(255,215,0,0.6);
+            margin-bottom: 18px;
+        }
+
+        /* Kamillenblume – klare 2D-Optik mit Wachseffekt */
+        .peony{ text-align:center; }
+        .peony-canvas {
+            position: relative;
+            width: 320px; height: 420px;
+            margin: 0 auto 24px;
+            display: flex; justify-content: center; align-items: flex-end;
+        }
+
+        /* Boden (Erde) – Halbkreis */
+        .soil {
+            position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+            width: 140%; height: 110px;
+            background: radial-gradient(circle at 50% 100%, #8b4513 0%, #5c3317 80%);
+            border-top-left-radius: 180px; border-top-right-radius: 180px;
+            z-index:0;
+        }
+
+        /* Stiel – wächst nach oben */
+        .kamille-stem {
+            position: relative;
+            width: 12px; height: 0; z-index:1;
+            background: linear-gradient(180deg, #2ecc71 0%, #1e8449 100%);
+            border-radius: 12px;
+            animation: stemGrow 2s ease-out forwards;
+            box-shadow: 0 6px 12px rgba(0,0,0,.25) inset;
+        }
+
+        /* Blätter am Stiel */
+        .kamille-leaf {
+            position: absolute; top: 50%;
+            width: 54px; height: 22px; opacity: 0;
+            background: linear-gradient(90deg, #27ae60, #145a32);
+            border-radius: 50%;
+            animation: leafAppear .9s ease-out forwards;
+        }
+        .kamille-leaf.left  { left: -48px; transform: rotate(-28deg); animation-delay: 1.5s; }
+        .kamille-leaf.right { right: -48px; transform: rotate( 28deg); animation-delay: 1.7s; }
+
+        /* Blütenkopf – bleibt mit dem Stiel verbunden
+           (konstante Größe, wächst via scale; Ursprung = unten/zentral) */
+        .kamille-flower{
+            position: absolute;
+            bottom: calc(100% - 8px);      /* leicht überlappend mit dem Stiel */
+            width: 120px;
+            height: 120px;
+            transform-origin: 50% 100%;    /* am Stiel „angeschraubt“ */
+            transform: scale(0);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            animation: flowerScale .8s ease-out forwards;
+            animation-delay: 2.1s;
+        }
+
+        /* Gelbe Mitte */
+        .kamille-center {
+            width: 44px; height: 44px;
+            background: radial-gradient(circle, #f7dc6f 0%, #f1c40f 70%, #b7950b 100%);
+            border-radius: 50%; z-index: 2;
+            box-shadow: 0 0 10px rgba(255,215,0,.5) inset;
+        }
+
+        /* Weiße Blütenblätter – 18 Stück, gleichmäßig (20° Schritte) */
+        .kamille-petal {
+            position: absolute; left: 50%; top: 50%;
+            width: 22px; height: 54px;
+            margin-left: -11px; margin-top: -27px; /* zentriert */
+            background: white; border-radius: 50%;
+            z-index: 1;
+        }
+        .kamille-flower .kamille-petal:nth-of-type(1)  { transform: rotate(0deg)   translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(2)  { transform: rotate(20deg)  translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(3)  { transform: rotate(40deg)  translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(4)  { transform: rotate(60deg)  translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(5)  { transform: rotate(80deg)  translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(6)  { transform: rotate(100deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(7)  { transform: rotate(120deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(8)  { transform: rotate(140deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(9)  { transform: rotate(160deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(10) { transform: rotate(180deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(11) { transform: rotate(200deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(12) { transform: rotate(220deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(13) { transform: rotate(240deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(14) { transform: rotate(260deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(15) { transform: rotate(280deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(16) { transform: rotate(300deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(17) { transform: rotate(320deg) translateY(-40px); }
+        .kamille-flower .kamille-petal:nth-of-type(18) { transform: rotate(340deg) translateY(-40px); }
+
+        /* Animationen */
+        @keyframes stemGrow {
+            from { height: 0; }
+            to   { height: 260px; }
+        }
+        @keyframes leafAppear {
+            from { opacity: 0; transform: translateY(6px) rotate(var(--r,0deg)); }
+            to   { opacity: 1; transform: translateY(0)  rotate(var(--r,0deg)); }
+        }
+        @keyframes flowerScale{
+            from { transform: scale(0); }
+            to   { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🎂 Escape Rooms – Geburtstags Edition</h1>
+        <p class="subtitle">Löse alle 5 Räume nacheinander :* 🎁</p>
+    </header>
+    <div class="room-selector">
+        <button class="room-btn" data-room="1">Raum 1</button>
+        <button class="room-btn" data-room="2">Raum 2</button>
+        <button class="room-btn" data-room="3">Raum 3</button>
+        <button class="room-btn" data-room="4">Raum 4</button>
+        <button class="room-btn" data-room="5">Raum 5</button>
+    </div>
+
+    <div class="game-container">
+        <canvas id="gameCanvas" class="game-canvas"></canvas>
+
+        <div class="hud" id="hud"> Finde den Schlüssel und öffne die Tür </div>
+
+        <div class="inventory" id="inventory">
+            <div class="inv-slot" id="invSlot"></div>
+        </div>
+
+        <div class="progress-bar" id="progressBar">Fortschritt: 0/5</div>
+
+        <div class="controls">
+            <div></div><button class="control-btn" id="upBtn">▲</button><div></div>
+            <button class="control-btn" id="leftBtn">◄</button><div></div>
+            <button class="control-btn" id="rightBtn">►</button><div></div>
+            <button class="control-btn" id="downBtn">▼</button><div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Overlay Dialog -->
+<div id="overlay" class="overlay">
+    <div class="overlay-content">
+        <h2 id="overlayTitle">Titel</h2>
+        <p id="overlayText">Text</p>
+        <button class="btn" id="overlayButton">OK</button>
+        <div class="enter-hint">💡Drücke Enter oder klicke den Button </div>
+    </div>
+</div>
+
+<!-- Erfolgsbildschirm mit Kamillenblume -->
+<div class="flower-screen" id="flowerScreen">
+    <div class="flower-popup">
+        <div class="peony">
+
+            <!-- Geburtstagstext -->
+            <div class="message">🎉 ALLES GUTE ZUM GEBURTSTAG BEBSIII 🎉</div>
+            <p class="subline-gold">Jetzt kannst du deine Geschenke öffnen 🎁</p>
+
+            <!-- Kamillenblume -->
+            <div class="peony-canvas">
+                <div class="soil"></div>
+
+                <!-- Stiel -->
+                <div class="kamille-stem">
+                    <div class="kamille-leaf left"></div>
+                    <div class="kamille-leaf right"></div>
+
+                    <!-- Blüte (18 Blätter) -->
+                    <div class="kamille-flower">
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+                        <div class="kamille-petal"></div>
+
+                        <div class="kamille-center"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Button unten -->
+            <button class="btn" onclick="restartAllRooms()">Alle Räume nochmal spielen</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /********************
+     * Spielzustand
+     ********************/
+    const TILE_SIZE = 48;
+    let currentRoom = 1;
+    let roomProgress = { 1:false, 2:false, 3:false, 4:false, 5:false };
+    let canvas, ctx;
+    let gameObjects = {};
+    let keys = {};
+    let touchControls = { up:false, down:false, left:false, right:false };
+
+    /********************
+     * Karten (ASCII)
+     * Legende:
+     * S/P/# = Wände, B = Box, A = Start, E = Exit, W = Wasser, g = Gras (nur Spawn begehbar), s = Sand (begehbar)
+     ********************/
+    const ROOM1_MAP = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,2,0,1],
+        [1,0,1,1,0,1,1,1,1,1,0,1,0,1],
+        [1,0,1,0,0,0,0,0,0,1,0,1,0,1],
+        [1,0,1,0,1,1,1,1,0,1,0,1,0,1],
+        [1,0,0,0,0,0,0,1,0,0,0,0,0,1],
+        [1,1,1,1,1,1,0,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,3,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    ];
+
+    const ROOM2_WIKI_WIKI = [
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WWWWWsssssWWWWWWWWWW",
+        "WWWssssggssssssssWWWW",
+        "WWWsssggggssssssEsWW",
+        "WWAssssgggggsssssswWW",
+        "WWWWsssggggssssssWWW",
+        "WWWWssssggssssssssWW",
+        "WWWWWssssgssssssssWW",
+        "WWWWWWWssssssssssssWW",
+        "WWsWWWWWWssssssssssWW",
+        "WWssWWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWW",
+    ];
+    // Räume 3–5: zunächst die gleiche Map wie Raum 2
+    const ROOM3_MAP = [
+        "WWWWWWWssssssssWWWWW",
+        "#Esssssspgggggg#ssWWW",
+        "#ssssspgggggggg#ssWWW",
+        "#Bss#gggsBsssBssAWWW",
+        "#sBgggggssBBBWWWWWWW",
+        "#BsgggggsssBss#WWWWW",
+        "#sBgggggssssss#WWWWW",
+        "#ssssssgsssBssBsssWW",
+        "#ssssssssssssssssssW",
+        "Wsssssssssssss#ssss#W",
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWW",
+    ];
+    const ROOM4_MAP = [
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWWWW",
+        "WWWWsssWWWWWssssssWW",
+        "WWWsssssWWWWssBsssWW",
+        "WWssBBsAsWWWssssssWW",
+        "WWWsssssWWWWssssssWW",
+        "WWWssBssWWWWsssWWWWW",
+        "WWWWsssWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWssWWWWW",
+        "WWWWWWWWWWWWssEWWWWW",
+        "WWWWWWWWWWWWWssWWWWW"
+
+    ];
+    const ROOM5_MAP = [
+
+            "WWWWWWWWWWWWWWWWWWWW",
+            "WWWWWssWWWWWWsEWWWWW",
+            "WWWWssssWWWWssssWWWW",
+            "WWWssssssWWssssssWWW",
+            "WWWssssssssssssssWWW",
+            "WWWWssssssssssssWWWW",
+            "WWWWWssssssssssWWWWW",
+            "WWWWWWssssssssWWWWWW",
+            "WWWWWWWssssssWWWWWWW",
+            "WWWWWWWWssssWWWWWWWW",
+            "WWWWWWWWWAsWWWWWWWWW",
+            "WWWWWWWWWWWWWWWWWWWW"
+
+    ];
+
+    /********************
+     * Utilities
+     ********************/
+    function isSameTile(ax, ay, bx, by){
+        return Math.round(ax / TILE_SIZE) === Math.round(bx / TILE_SIZE)
+            && Math.round(ay / TILE_SIZE) === Math.round(by / TILE_SIZE);
+    }
+    function isWaterTileAtPixel(px, py){
+        return gameObjects.water?.some(w => isSameTile(w.x, w.y, px, py));
+    }
+    function isBridgeAtPixel(px, py){
+        return gameObjects.bridges?.some(b => isSameTile(b.x, b.y, px, py));
+    }
+
+    function updateInventory(){
+        const slot = document.getElementById('invSlot');
+        slot.innerHTML = "";
+        if (gameObjects.player?.hasKey){
+            const span = document.createElement('span');
+            span.className = 'inv-key';
+            span.textContent = '🔑';
+            slot.appendChild(span);
+        }
+    }
+
+    function updateHUD(){
+        const hud = document.getElementById('hud');
+        if (currentRoom === 1) hud.textContent = " Finde den Schlüssel und öffne die Tür! ";
+        if (currentRoom === 2) hud.textContent = "🎯 Pushy Island: erreiche den Ausgang!";
+        if (currentRoom === 3) hud.textContent = "🎯 Pushy Island: Schiebe Kisten und erreiche den Ausgang!";
+        if (currentRoom === 4) hud.textContent = "🎯 Pushy Island Schiebe Kisten ins Wasser (Brücken) & erreiche den Ausgang!";
+        if (currentRoom === 5) hud.textContent = "🎯 Pushy Loveland ;*";
+    }
+
+    function updateProgress(){
+        const completed = Object.values(roomProgress).filter(Boolean).length;
+        document.getElementById('progressBar').textContent = `Fortschritt: ${completed}/5`;
+        if (completed === 5){
+            setTimeout(showFlowerScreen, 400); // <— statt direktem style.display
+        }
+
+    }
+    function showFlowerScreen(){
+        document.getElementById('flowerScreen').style.display = 'flex';
+        document.body.classList.add('no-scroll'); // <— Scroll sperren
+    }
+
+    /********************
+     * Räume bauen
+     ********************/
+    function buildRoom1(){
+        gameObjects = {};
+        gameObjects.player = { x:TILE_SIZE*2, y:TILE_SIZE*2, hasKey:false };
+        gameObjects.key    = { x: 11*TILE_SIZE + TILE_SIZE/2, y: 1*TILE_SIZE + TILE_SIZE/2, collected:false };
+        gameObjects.door   = { x: 12*TILE_SIZE + TILE_SIZE/2, y: 7*TILE_SIZE + TILE_SIZE/2, open:false };
+        updateInventory();
+    }
+
+    function buildRoomFromAscii(map){
+        const originX = TILE_SIZE * 1;
+        const originY = TILE_SIZE * 1;
+        gameObjects = {
+            player:{x:0,y:0},
+            exit:{x:0,y:0,reached:false},
+            walls:[], boxes:[], water:[], bridges:[], grass:[], sand:[], spawnTile:null
+        };
+        const h = map.length, w = map[0].length;
+        for (let y=0; y<h; y++){
+            for (let x=0; x<w; x++){
+                const ch = map[y][x];
+                const px = originX + x*TILE_SIZE + TILE_SIZE/2;
+                const py = originY + y*TILE_SIZE + TILE_SIZE/2;
+                if (ch==='S'||ch==='P'||ch==='#') gameObjects.walls.push({x:px,y:py});
+                else if (ch==='B') gameObjects.boxes.push({x:px,y:py,color:'#d1a054'});
+                else if (ch==='A'){ gameObjects.player.x=px; gameObjects.player.y=py; gameObjects.spawnTile={x:px,y:py}; }
+                else if (ch==='E'){ gameObjects.exit.x=px; gameObjects.exit.y=py; }
+                else if (ch==='W') gameObjects.water.push({x:px,y:py});
+                else if (ch==='g') gameObjects.grass.push({x:px,y:py});
+                else if (ch==='s') gameObjects.sand.push({x:px,y:py});
+            }
+        }
+        updateInventory();
+    }
+
+    /********************
+     * Raumwechsel/Reset
+     ********************/
+    function switchRoom(n){
+        currentRoom = n;
+        resetGameState();
+        updateHUD();
+        updateProgress();
+
+        // kurze Anleitungen
+        if (currentRoom === 2){
+            showOverlay('Pushy Island',
+                'Ziel: Erreiche EXIT. Wände in schwarz sind fest. Sand ist begehbar, die grüne Wiese nur wenn man drauf spawnt ;), Wasser nicht – außer du schiebst eine Kiste hinein, dann entsteht eine Brücke. Steuerung: Pfeile/W, A, S, D sooooo und R = Neustart.',
+                'none','OK');
+
+        }
+
+        if ([3,4].includes(currentRoom)){
+            showOverlay(`Raum ${currentRoom}`,
+                'Gleiches Prinzip wie Raum 2: erreiche den Ausgang :*',
+                'none','Alles klar');
+        }
+        if (currentRoom === 5){
+            showOverlay('Liebesraum von Rabisko und Yunus','für leibeligkeit','none','I love you'
+            );
+        }
+    }
+    setActiveRoomButton(currentRoom);
+
+    function resetGameState(){
+        if (currentRoom === 1) buildRoom1();
+        if (currentRoom === 2) buildRoomFromAscii(ROOM2_WIKI_WIKI);
+        if (currentRoom === 3) buildRoomFromAscii(ROOM3_MAP);
+        if (currentRoom === 4) buildRoomFromAscii(ROOM4_MAP);
+        if (currentRoom === 5) buildRoomFromAscii(ROOM5_MAP);
+    }
+    /********************
+     * Eingabe
+     ********************/
+    function setupInput(){
+        document.addEventListener('keydown', (e)=>{
+            keys[e.key] = true;
+
+            // Overlay per Enter bestätigen
+            if (e.key === 'Enter'){
+                const overlay = document.getElementById('overlay');
+                if (overlay.style.display === 'flex') {
+                    // statt handleOverlayAction() direkt aufzurufen:
+                    // Klick auf den Button simulieren → gleiche Logik wie bei Mausklick
+                    document.getElementById("overlayButton").click();
+                }
+            }
+
+            // Reset (R) in den Inselräumen
+            if ((e.key==='r' || e.key==='R') && [2,3,4,5].includes(currentRoom)){
+                resetGameState();
+            }
+        });
+
+        document.addEventListener('keyup', (e)=> keys[e.key] = false);
+
+        // Touch-Buttons
+        document.querySelectorAll('.control-btn').forEach(btn=>{
+            const id = btn.id;
+            const set = (v)=>{
+                const dir = id.replace('Btn','');
+                touchControls[dir] = v;
+            };
+            btn.addEventListener('mousedown', (e)=>{ e.preventDefault(); set(true); });
+            btn.addEventListener('mouseup',   (e)=>{ e.preventDefault(); set(false); });
+            btn.addEventListener('mouseleave',(e)=>{ e.preventDefault(); set(false); });
+            btn.addEventListener('touchstart',(e)=>{ e.preventDefault(); set(true); });
+            btn.addEventListener('touchend',  (e)=>{ e.preventDefault(); set(false); });
+        });
+    }
+
+    function setupRoomSelector(){
+        const buttons = document.querySelectorAll('.room-btn');
+        buttons.forEach(btn=>{
+            btn.addEventListener('click', ()=>{
+                const n = Number(btn.dataset.room);
+                switchRoom(n);
+                setActiveRoomButton(n);
+            });
+        });
+    }
+
+    function setActiveRoomButton(n){
+        document.querySelectorAll('.room-btn').forEach(b=>{
+            b.classList.toggle('active', Number(b.dataset.room) === n);
+        });
+    }
+
+    /********************
+     * Update
+     ********************/
+    function updatePlayer(){
+        let dx=0, dy=0;
+
+        if ([2,3,4,5].includes(currentRoom)){
+            if (keys['ArrowRight']||keys['d']||touchControls.right){ dx = TILE_SIZE; dy = 0; }
+            else if (keys['ArrowLeft']||keys['a']||touchControls.left){ dx = -TILE_SIZE; dy = 0; }
+            else if (keys['ArrowDown']||keys['s']||touchControls.down){ dy = TILE_SIZE; dx = 0; }
+            else if (keys['ArrowUp']||keys['w']||touchControls.up){ dy = -TILE_SIZE; dx = 0; }
+            // nur 1 Schritt pro Eingabe
+            if (dx||dy){
+                keys['ArrowUp']=keys['w']=touchControls.up=false;
+                keys['ArrowDown']=keys['s']=touchControls.down=false;
+                keys['ArrowLeft']=keys['a']=touchControls.left=false;
+                keys['ArrowRight']=keys['d']=touchControls.right=false;
+                updatePuzzleRoom(gameObjects.player.x+dx, gameObjects.player.y+dy);
+            }
+        } else {
+            // Raum 1 – smooth
+            const speed = 5;
+            if (keys['ArrowLeft']||keys['a']||touchControls.left) dx -= speed;
+            if (keys['ArrowRight']||keys['d']||touchControls.right) dx += speed;
+            if (keys['ArrowUp']||keys['w']||touchControls.up) dy -= speed;
+            if (keys['ArrowDown']||keys['s']||touchControls.down) dy += speed;
+            updateRoom1(gameObjects.player.x+dx, gameObjects.player.y+dy);
+        }
+    }
+
+    function updateRoom1(newX, newY){
+        const tx = Math.floor(newX / TILE_SIZE);
+        const ty = Math.floor(newY / TILE_SIZE);
+        if (ROOM1_MAP[ty] && ROOM1_MAP[ty][tx] !== 1){
+            gameObjects.player.x = newX; gameObjects.player.y = newY;
+        }
+
+        // Schlüssel aufnehmen
+        if (!gameObjects.key.collected && !gameObjects.player.hasKey){
+            const dist = Math.hypot(gameObjects.player.x - gameObjects.key.x, gameObjects.player.y - gameObjects.key.y);
+            if (dist < TILE_SIZE){
+                showOverlay("Hmm...","Da liegt etwas Glänzendes. Könnte das ein Schlüssel sein?","pickupKey","Aufheben");
+            }
+        }
+
+        // Tür
+        const doorDist = Math.hypot(gameObjects.player.x - gameObjects.door.x, gameObjects.player.y - gameObjects.door.y);
+        if (gameObjects.player.hasKey && !gameObjects.door.open && doorDist < TILE_SIZE){
+            showOverlay("Tür","Die Tür passt zum Schlüssel. Möchtest du sie öffnen?","openDoor","Öffnen");
+        } else if (!gameObjects.player.hasKey && !gameObjects.door.open && doorDist < TILE_SIZE){
+            showOverlay("Verschlossene Tür","Die Tür ist verschlossen. Hmmm... wo ist der Schlüssel?","none","OK");
+        }
+    }
+
+    // Gemeinsame Logik für Räume 2–5
+    function updatePuzzleRoom(newX, newY){
+        let canMove = true;
+        const targetTileX = Math.round(newX / TILE_SIZE);
+        const targetTileY = Math.round(newY / TILE_SIZE);
+        const targetPx = targetTileX * TILE_SIZE;
+        const targetPy = targetTileY * TILE_SIZE;
+
+        // Wände blocken
+        gameObjects.walls.forEach(w=>{
+            if (targetTileX === Math.round(w.x / TILE_SIZE) && targetTileY === Math.round(w.y / TILE_SIZE)) canMove = false;
+        });
+        // Wasser blockt, außer dort ist eine Brücke
+        if (canMove && isWaterTileAtPixel(targetPx, targetPy) && !isBridgeAtPixel(targetPx, targetPy)) canMove = false;
+        // Gras blockt außer Spawn-Feld
+        if (canMove && gameObjects.grass?.some(g => isSameTile(g.x,g.y,targetPx,targetPy))){
+            if (!gameObjects.spawnTile || !isSameTile(gameObjects.spawnTile.x, gameObjects.spawnTile.y, targetPx, targetPy)) canMove = false;
+        }
+
+        // Boxen schieben (und ggf. in Wasser versenken → Brücke)
+        gameObjects.boxes.forEach(box=>{
+            const btx = Math.round(box.x / TILE_SIZE), bty = Math.round(box.y / TILE_SIZE);
+            if (targetTileX === btx && targetTileY === bty){
+                const pushX = Math.round((newX - gameObjects.player.x) / TILE_SIZE) * TILE_SIZE;
+                const pushY = Math.round((newY - gameObjects.player.y) / TILE_SIZE) * TILE_SIZE;
+                const newBoxX = box.x + pushX;
+                const newBoxY = box.y + pushY;
+                const nbtx = Math.round(newBoxX / TILE_SIZE), nbty = Math.round(newBoxY / TILE_SIZE);
+
+                let boxCanMove = true;
+                gameObjects.walls.forEach(w=>{
+                    if (nbtx === Math.round(w.x / TILE_SIZE) && nbty === Math.round(w.y / TILE_SIZE)) boxCanMove = false;
+                });
+                gameObjects.boxes.forEach(other=>{
+                    if (other!==box){
+                        if (nbtx === Math.round(other.x / TILE_SIZE) && nbty === Math.round(other.y / TILE_SIZE)) boxCanMove = false;
+                    }
+                });
+
+                if (boxCanMove){
+                    // FIX: Brücke exakt am Mittelpunkt des Wasserkachels platzieren (keine Verschiebung)
+                    if (isWaterTileAtPixel(newBoxX, newBoxY) && !isBridgeAtPixel(newBoxX, newBoxY)){
+                        // 1) Wasser-Tile entfernen
+                        gameObjects.water = gameObjects.water.filter(w => !isSameTile(w.x, w.y, newBoxX, newBoxY));
+                        // 2) "Versenkte Kiste" als Brücke hinzufügen – exakt am Boxzentrum
+                        if (!gameObjects.bridges) gameObjects.bridges = [];
+                        gameObjects.bridges.push({ x:newBoxX, y:newBoxY, kind:'sunken' });
+                        // 3) Box "verschwindet"
+                        box.x = -9999; box.y = -9999;
+                    } else {
+                        // Normales Schieben, wenn frei
+                        box.x = newBoxX; box.y = newBoxY;
+                    }
+                } else {
+                    canMove = false;
+                }
+            }
+        });
+
+        if (canMove){ gameObjects.player.x = newX; gameObjects.player.y = newY; }
+
+        // Ausgang erreicht?
+        const exitDistance = Math.hypot(gameObjects.player.x - gameObjects.exit.x, gameObjects.player.y - gameObjects.exit.y);
+        if (exitDistance < TILE_SIZE && !gameObjects.exit.reached){
+            gameObjects.exit.reached = true;
+            roomProgress[currentRoom] = true;
+            updateProgress();
+            const isLast = currentRoom === 5;
+            showOverlay(
+                isLast ? "Alle Räume geschafft! 🎉" : `Raum ${currentRoom} gelöst NEXTTT 🎉`,
+                isLast ? "Großartig – du hast alles gepackt leeeeen!" : "Weiter zum nächsten Raum!",
+                isLast ? "finish" : "nextRoom",
+                isLast ? "GESCHENKE AUSPACKEN!" : "Weiter"
+            );
+        }
+    }
+
+    /********************
+     * Overlay
+     ********************/
+    function showOverlay(title, text, action, actionLabel){
+        const overlay = document.getElementById('overlay');
+        document.getElementById('overlayTitle').textContent = title;
+        document.getElementById('overlayText').textContent = text;
+        document.getElementById('overlayButton').textContent = actionLabel || 'OK';
+        overlay.dataset.action = action;
+        overlay.style.display = 'flex';
+        document.getElementById('overlayButton').focus();
+    }
+    function handleOverlayAction() {
+        const overlay = document.getElementById('overlay');
+        const action = overlay.dataset.action;
+        overlay.style.display = 'none';
+
+        if (action === 'pickupKey') {
+            gameObjects.key.collected = true;
+            gameObjects.player.hasKey = true;
+            updateHUD();
+            updateInventory();
+        } else if (action === 'openDoor') {
+            gameObjects.door.open = true;
+            roomProgress[1] = true;
+            updateProgress();
+            showOverlay("Raum 1 gelöst! 🎉", "Weiter zum nächsten Raum!", "nextRoom", "Weiter");
+        } else if (action === 'nextRoom') {
+            if (currentRoom < 5) {
+                switchRoom(currentRoom + 1);
+                setActiveRoomButton(currentRoom);
+            } else if (action === 'finish') {
+                // Direkt zur Blume
+                document.getElementById('flowerScreen').style.display = 'flex';
+            }
+        }
+    }
+
+    /********************
+     * Render
+     ********************/
+    function render(){
+        if (currentRoom === 1){ renderRoom1(); }
+        else { renderWikiRoom(); }
+    }
+
+    function renderRoom1(){
+        // Kamera
+        const cameraX = gameObjects.player.x - canvas.width / 2;
+        const cameraY = gameObjects.player.y - canvas.height / 2;
+
+        ctx.fillStyle = '#0b2133';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        // Karte
+        for (let y=0; y<ROOM1_MAP.length; y++){
+            for (let x=0; x<ROOM1_MAP[y].length; x++){
+                const tileX = x*TILE_SIZE - cameraX;
+                const tileY = y*TILE_SIZE - cameraY;
+                if (ROOM1_MAP[y][x] === 1){
+                    ctx.fillStyle = '#223344'; ctx.fillRect(tileX,tileY,TILE_SIZE,TILE_SIZE);
+                    ctx.strokeStyle = '#1b2430'; ctx.lineWidth = 2; ctx.strokeRect(tileX,tileY,TILE_SIZE,TILE_SIZE);
+                } else {
+                    ctx.fillStyle = '#0b2133'; ctx.fillRect(tileX,tileY,TILE_SIZE,TILE_SIZE);
+                    ctx.strokeStyle = '#09263a'; ctx.lineWidth = 1; ctx.strokeRect(tileX,tileY,TILE_SIZE,TILE_SIZE);
+                }
+            }
+        }
+
+        // Schlüssel
+        if (!gameObjects.key.collected){
+            const kx = gameObjects.key.x - cameraX, ky = gameObjects.key.y - cameraY;
+            ctx.fillStyle = '#facc15'; ctx.fillRect(kx - 14, ky - 7, 28, 14);
+            ctx.fillStyle = '#eab308'; ctx.fillRect(kx + 4, ky - 3, 8, 6);
+        }
+
+        // Tür
+        const dx = gameObjects.door.x - cameraX, dy = gameObjects.door.y - cameraY;
+        if (!gameObjects.door.open){
+            ctx.fillStyle = '#5b21b6'; ctx.fillRect(dx - TILE_SIZE/2, dy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = 'rgba(0,0,0,.25)';
+            ctx.fillRect(dx - TILE_SIZE/2 + 8, dy - TILE_SIZE/2 + 8, TILE_SIZE - 16, TILE_SIZE - 16);
+        } else {
+            ctx.fillStyle = '#06b6d4'; ctx.fillRect(dx - TILE_SIZE/2, dy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+        }
+
+        // Spieler
+        const px = gameObjects.player.x - cameraX, py = gameObjects.player.y - cameraY;
+        ctx.fillStyle = '#ffb86b'; ctx.fillRect(px - 18, py - 20, 36, 40);
+        ctx.strokeStyle = '#4b2e13'; ctx.lineWidth = 2; ctx.strokeRect(px - 18, py - 20, 36, 40);
+    }
+
+    // Einheitliches Rendern für Räume 2–5
+    function renderWikiRoom(){
+        const cameraX = gameObjects.player.x - canvas.width / 2;
+        const cameraY = gameObjects.player.y - canvas.height / 2;
+
+        // Meer
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        // Sandfläche (als großer Block)
+        const mapUse = [2,3,4,5].includes(currentRoom) ? ROOM2_WIKI_WIKI : ROOM2_WIKI_WIKI;
+        const mapWidth = mapUse[0].length * TILE_SIZE;
+        const mapHeight = mapUse.length * TILE_SIZE;
+        const mapStartX = TILE_SIZE, mapStartY = TILE_SIZE;
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(mapStartX - cameraX, mapStartY - cameraY, mapWidth, mapHeight);
+
+        // Gras
+        gameObjects.grass?.forEach(g=>{
+            const gx = g.x - cameraX, gy = g.y - cameraY;
+            ctx.fillStyle = '#4ade80'; ctx.fillRect(gx - TILE_SIZE/2, gy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 1; ctx.strokeRect(gx - TILE_SIZE/2, gy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+        });
+
+        // Sand (Kachelung/Umrandung)
+        gameObjects.sand?.forEach(s=>{
+            const sx = s.x - cameraX, sy = s.y - cameraY;
+            ctx.fillStyle = '#fbbf24'; ctx.fillRect(sx - TILE_SIZE/2, sy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1; ctx.strokeRect(sx - TILE_SIZE/2, sy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+        });
+
+        // Wasser-Kacheln
+        gameObjects.water?.forEach(w=>{
+            const wx = w.x - cameraX, wy = w.y - cameraY;
+            ctx.fillStyle = '#0ea5e9'; ctx.fillRect(wx - TILE_SIZE/2, wy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(wx - TILE_SIZE/2 + 6, wy - TILE_SIZE/2 + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+        });
+
+        // Brücken (versenkte Kisten) – NEU: dunkelbraun/blau Mix + korrekt ausgerichtet
+        gameObjects.bridges?.forEach(b=>{
+            const bx = b.x - cameraX, by = b.y - cameraY;
+            // Untere Wasserschicht leicht sichtbar
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(bx - TILE_SIZE/2, by - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+
+            // Versenkte Kiste (dunkles Holz)
+            const grd = ctx.createLinearGradient(0, by - TILE_SIZE/2, 0, by + TILE_SIZE/2);
+            grd.addColorStop(0, 'rgba(58,35,21,0.63)');   // dunkelbraun
+            grd.addColorStop(0.5, 'rgba(43,26,16,0.64)');
+            grd.addColorStop(1, 'rgba(42,24,16,0.78)');
+            ctx.fillStyle = grd;
+            ctx.fillRect(bx - TILE_SIZE/2 + 2, by - TILE_SIZE/2 + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+            // Nasse Kanten (blaues Schimmern)
+            ctx.globalAlpha = 0.25;
+            ctx.fillStyle = '#1e90ff';
+            ctx.fillRect(bx - TILE_SIZE/2 + 2, by + TILE_SIZE/2 - 10, TILE_SIZE - 4, 8);
+            ctx.fillRect(bx - TILE_SIZE/2 + 2, by - TILE_SIZE/2 + 2, TILE_SIZE - 4, 6);
+            ctx.globalAlpha = 1.0;
+
+            // Holzmaserung
+            ctx.strokeStyle = 'rgba(255,255,255,.08)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(bx - TILE_SIZE/2 + 6, by); ctx.lineTo(bx + TILE_SIZE/2 - 6, by);
+            ctx.stroke();
+
+            // Rahmen
+            ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2;
+            ctx.strokeRect(bx - TILE_SIZE/2 + 1, by - TILE_SIZE/2 + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        });
+
+        // Wände
+        gameObjects.walls?.forEach(w=>{
+            const wx = w.x - cameraX, wy = w.y - cameraY;
+            ctx.fillStyle = '#000000'; ctx.fillRect(wx - TILE_SIZE/2, wy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#374151'; ctx.lineWidth = 2; ctx.strokeRect(wx - TILE_SIZE/2, wy - TILE_SIZE/2, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#1a1a1a'; ctx.fillRect(wx - TILE_SIZE/2 + 4, wy - TILE_SIZE/2 + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+        });
+
+        // Boxen
+        gameObjects.boxes?.forEach(box=>{
+            if (box.x > -999){
+                const bx = box.x - cameraX, by = box.y - cameraY;
+                ctx.fillStyle = box.color || '#d1a054';
+                ctx.fillRect(bx - TILE_SIZE/2, by - TILE_SIZE/2, TILE_SIZE - 4, TILE_SIZE - 4);
+                ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 3;
+                ctx.strokeRect(bx - TILE_SIZE/2, by - TILE_SIZE/2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+                ctx.fillStyle = 'rgba(255,255,255,.28)';
+                ctx.fillRect(bx - TILE_SIZE/2 + 2, by - TILE_SIZE/2 + 2, TILE_SIZE - 4, 8);
+                ctx.strokeStyle = 'rgba(255,255,255,.35)';
+                ctx.lineWidth = 2; ctx.beginPath();
+                ctx.moveTo(bx - TILE_SIZE/2 + 8, by); ctx.lineTo(bx + TILE_SIZE/2 - 8, by); ctx.stroke();
+            }
+        });
+
+        // Exit
+        const ex = gameObjects.exit.x - cameraX, ey = gameObjects.exit.y - cameraY;
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath(); ctx.arc(ex, ey, TILE_SIZE/2 - 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#059669'; ctx.lineWidth = 4; ctx.stroke();
+        ctx.fillStyle = 'white'; ctx.font='bold 16px Arial'; ctx.textAlign='center'; ctx.fillText('EXIT', ex, ey + 6);
+
+        // Spieler
+        const px = gameObjects.player.x - cameraX, py = gameObjects.player.y - cameraY;
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(px,py,20,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#15803d'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = 'white';
+        ctx.beginPath(); ctx.arc(px - 6, py - 3, 4, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + 6, py - 3, 4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'black';
+        ctx.beginPath(); ctx.arc(px - 6, py - 3, 2, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px + 6, py - 3, 2, 0, Math.PI*2); ctx.fill();
+    }
+
+    /********************
+     * Game Loop & Init
+     ********************/
+    function gameLoop(){ updatePlayer(); render(); requestAnimationFrame(gameLoop); }
+
+
+    function initGame(){
+        canvas = document.getElementById('gameCanvas');
+        ctx = canvas.getContext('2d');
+
+        function resizeCanvas(){
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+        }
+        resizeCanvas(); window.addEventListener('resize', resizeCanvas);
+        setupInput();
+        setupRoomSelector();   // <— NEU
+
+        switchRoom(1);
+        setActiveRoomButton(1); // <— NEU
+
+        gameLoop();
+    }
+
+    function restartAllRooms(){
+        roomProgress = { 1:false, 2:false, 3:false, 4:false, 5:false };
+        document.getElementById('flowerScreen').style.display = 'none';
+        switchRoom(1);
+        setActiveRoomButton(1);
+    }
+
+    // Overlay-Button
+    document.getElementById('overlayButton').onclick = handleOverlayAction;
+    // Start
+    window.addEventListener('load', initGame);
+
+</script>
+</body>
+</html>
